@@ -4588,18 +4588,18 @@ Numbas.addExtension('eukleides',['math','jme','jme-display'], function(extension
         },
         {
             tex: function(thing,tok,texArgs) {
-                return this.number(tok.value)+'°';
+                return this.number(math.precround(math.mod(math.degrees(tok.value),360),2))+'°';
             },
             jme: function(tree,tok,bits) {
                 var deg = math.degrees(tok.value);
-                if(Numbas.util.isInt(deg)) {
+                if(math.isclose(deg, math.precround(deg, 0))) {
                     return 'deg('+this.number(deg)+')';
                 } else {
                     return 'rad('+this.number(tok.value)+')';
                 }
             },
             displayString: function(a) {
-                return math.niceNumber(math.precround(math.mod(math.degrees(a.value),360),2))+'°'.toString();
+                return math.niceNumber(math.precround(math.mod(math.degrees(a.value),360),2))+'°';
             }
         }
     );
