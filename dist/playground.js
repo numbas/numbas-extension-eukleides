@@ -234,6 +234,7 @@ window.run_playground = function () {
 
   Numbas.queueScript('base', [], function () {});
   Numbas.queueScript('demo', ['extensions/eukleides/eukleides.js'], function () {
+    Numbas.locale.init();
     Numbas.activateExtension('eukleides');
     var euk = Numbas.extensions.eukleides;
     var s = window.s = new Numbas.jme.Scope([Numbas.jme.builtinScope, euk.scope]);

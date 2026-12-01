@@ -4543,8 +4543,7 @@ window.eukleides = exports;})();
 Numbas.addExtension('eukleides',['math','jme','jme-display'], function(extension) {
 
     function addFunction(name, signature, outtype, fn, options) {
-        options = options || {};
-        Object.assign(options, {random: false});
+        options = Object.assign({random: false}, options || {});
         return extension.scope.addFunction(new funcObj(name, signature, outtype, fn, options));
     }
 
