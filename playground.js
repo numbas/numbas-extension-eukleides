@@ -179,6 +179,8 @@ function arg_names(fn) {
 Numbas.queueScript('base',[], function() {});
 
 Numbas.queueScript('demo',['extensions/eukleides/eukleides.js'],function() {
+    Numbas.locale.init();
+
     Numbas.activateExtension('eukleides');
     var euk = Numbas.extensions.eukleides;
 

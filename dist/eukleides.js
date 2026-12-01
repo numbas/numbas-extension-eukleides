@@ -4915,7 +4915,7 @@ Numbas.addExtension('eukleides',['math','jme','jme-display'], function(extension
     extension.scope.setVariable('origin',new TPoint(new euk.Point(0,0)));
 
     addFunction('degrees',[TAngle],TNum,function(v){return math.degrees(v)},
-    {random: false, description: 'Convert an angle to a number of degrees.'});
+    {description: 'Convert an angle to a number of degrees.'});
 
     var sig_translatable = sig.or.apply(sig,Object.keys(translate_types).map(sig.type));
     addFunction('+',[sig_translatable,TVector],'?',null,{
@@ -4924,8 +4924,7 @@ Numbas.addExtension('eukleides',['math','jme','jme-display'], function(extension
             var v = vec(args[1].value);
             return translate_object(x,v);
         },
-        description: 'Translate an object or list of objects by the given vector.',
-        random: false
+        description: 'Translate an object or list of objects by the given vector.'
     });
     addFunction('-',[sig_translatable,TVector],'?',null,{
         evaluate: function(args,scope) {
@@ -4933,18 +4932,17 @@ Numbas.addExtension('eukleides',['math','jme','jme-display'], function(extension
             var v = vec(Numbas.vectormath.negate(args[1].value));
             return translate_object(x,v);
         },
-        description: 'Translate an object or list of objects by the opposite of the given vector.',
-        random: false
+        description: 'Translate an object or list of objects by the opposite of the given vector.'
     });
 
     addFunction('sin',[TAngle],TNum,math.sin,
-    {description: 'Sine', random: false});
+    {description: 'Sine'});
     addFunction('cos',[TAngle],TNum,math.cos,
-    {description: 'Cosine', random: false});
+    {description: 'Cosine'});
     addFunction('tan',[TAngle],TNum,math.tan,
-    {description: 'Tangent', random: false});
+    {description: 'Tangent'});
     addFunction('cosec',[TAngle],TNum,math.cosec,
-    {description: 'Cosecant', random: false});
+    {description: 'Cosecant'});
     addFunction('sec',[TAngle],TNum,math.sec,
     {description: 'Secant'});
     addFunction('cot',[TAngle],TNum,math.cot,
