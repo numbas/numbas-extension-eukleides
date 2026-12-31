@@ -4764,7 +4764,7 @@ Numbas.addExtension('eukleides',['math','jme','jme-display'], function(extension
                 } else {
                     var point = drawer.draw_point(obj.value);
                     if(ctx && drawer.local.draggable) {
-                        ctx.make_draggable(point, drawer.local.interactive_vars);
+                        ctx.make_draggable(point, obj.value, drawer.local);
                     }
                 }
                 break;
@@ -5715,9 +5715,9 @@ Numbas.addExtension('eukleides',['math','jme','jme-display'], function(extension
         extension.scope.setVariable(name,new TDrawing([],style));
     })
 
-    addFunction('draggable',[sig.optional(sig.type('string')),sig.optional(sig.listof(sig.type('string')))],TDrawing,function(key,names) {
-        return new TDrawing([],{draggable:true, key: key, color: 'blue',size:1.5, interactive_vars: names});
-    }, {unwrapValues: true, description:'Make a point draggable.'});
+    addFunction('draggable',[sig.optional(sig.type('string')),sig.optional(sig.listof(sig.type('string'))),sig.optional(sig.type('number'))],TDrawing,function(key,names,step) {
+        return new TDrawing([],{draggable:true, key: key, color: 'blue',size:1.5, interactive_vars: names, keyboard_step: step});
+    }, {unwrapValues: true, description:'Make a point draggable with a pointer or the arrow keys.'});
 
     addFunction('label',[sig.optional(sig.or(sig.type('string'),sig.type('number'))),sig.optional(sig.type('eukleides_angle')),sig.optional(sig.type('number'))],TDrawing,function(text,angle,dist) {
         return new TDrawing([],{label:true, label_text: text, label_direction: angle, label_dist: dist});
@@ -5932,6 +5932,7 @@ Numbas.addExtension('eukleides',['math','jme','jme-display'], function(extension
 
         this.free_vars = jme.findvars(objects,['time','mousex','mousey'].concat(Object.keys(ctx.scope.allVariables())));
         this.optimise_names = {};
+        this.draggable_points = new WeakMap();
         initial_values = initial_values || {};
         this.values = [];
         this.free_vars.forEach(function(n) {
@@ -5998,7 +5999,37 @@ Numbas.addExtension('eukleides',['math','jme','jme-display'], function(extension
         },
 
         draw: function() {
+            var focused = document.activeElement;
             this.redraw(this.drawer,this.make_values(this.values));
+            if(this.draggable_points.has(focused) && this.drawer.svg.contains(focused)) {
+                if(document.activeElement == focused) {
+                    this.show_focus(focused);
+                } else {
+                    focused.focus({preventScroll:true});
+                }
+            }
+        },
+
+        show_focus: function(element) {
+            var ring = this.focus_ring;
+            if(!ring) {
+                ring = this.focus_ring = document.createElementNS(element.namespaceURI,'circle');
+                ring.setAttribute('fill','none');
+                ring.setAttribute('stroke','currentColor');
+                ring.setAttribute('stroke-width','2');
+                ring.setAttribute('vector-effect','non-scaling-stroke');
+                ring.setAttribute('pointer-events','none');
+                ring.setAttribute('aria-hidden','true');
+            }
+            var point = this.draggable_points.get(element).position;
+            var box = element.getBBox();
+            var transform = element.getScreenCTM();
+            var scale = Math.hypot(transform.a,transform.b) || 1;
+            ring.setAttribute('cx',point.x);
+            ring.setAttribute('cy',point.y);
+            ring.setAttribute('r',Math.max(box.width,box.height)/2 + 5/scale);
+            element.parentNode.appendChild(ring);
+            element.style.outline = 'none';
         },
 
         get_time: function() {
@@ -6025,10 +6056,11 @@ Numbas.addExtension('eukleides',['math','jme','jme-display'], function(extension
             return this.optimisation_drawer.elements;
         },
 
-        make_draggable: function(element, optimise_names) {
+        make_draggable: function(element, position, style) {
             var ctx = this;
             var id = element.getAttribute('data-eukleides-id');
-            optimise_names = optimise_names || ctx.free_vars;
+            ctx.draggable_points.set(element, {position: position, step: style.keyboard_step});
+            var optimise_names = style.interactive_vars || ctx.free_vars;
             optimise_names = optimise_names.filter(function(n){ return ctx.free_vars.contains(n)});
             ctx.optimise_names[id] = optimise_names;
             if(this.elements[id]) {
@@ -6036,16 +6068,21 @@ Numbas.addExtension('eukleides',['math','jme','jme-display'], function(extension
             }
             this.elements[id] = element;
             element.setAttribute('tabindex',"1");
+            element.setAttribute('aria-keyshortcuts','ArrowLeft ArrowRight ArrowUp ArrowDown');
+            element.addEventListener('focus',function() {
+                ctx.show_focus(element);
+            });
+            element.addEventListener('blur',function() {
+                ctx.focus_ring.remove();
+                element.style.outline = '';
+            });
             function get_position(elements) {
-                var element = elements[id];
-                var cx = parseFloat(element.getAttribute('cx'));
-                var cy = parseFloat(element.getAttribute('cy'));
-                return {x:cx,y:cy};
+                return ctx.draggable_points.get(elements[id]).position;
             }
             var last_good_values = null;
             function onstart() {
                 var initial = get_position(ctx.elements);
-                function ondrag(dx,dy) {
+                function ondrag(dx,dy,keyboard) {
                     function fill_remaining_values(vs) {
                         var values = ctx.values.slice();
                         ctx.optimise_names[id].forEach(function(n,i) {
@@ -6074,6 +6111,9 @@ Numbas.addExtension('eukleides',['math','jme','jme-display'], function(extension
                     });
                     var low_precision = true;
                     if(gradZero(values)) {
+                        if(keyboard) {
+                            return;
+                        }
                         if(last_good_values) {
                             values = last_good_values;
                         } else {
@@ -6099,6 +6139,28 @@ Numbas.addExtension('eukleides',['math','jme','jme-display'], function(extension
                 return ondrag;
             }
             ctx.drawer.handle_dragging(element,onstart);
+            element.addEventListener('keydown',function(e) {
+                if(document.activeElement != element || e.defaultPrevented || e.isComposing || e.ctrlKey || e.metaKey) {
+                    return;
+                }
+                var dx = 0, dy = 0;
+                switch(e.key) {
+                    case 'ArrowLeft': dx = -1; break;
+                    case 'ArrowRight': dx = 1; break;
+                    case 'ArrowDown': dy = -1; break;
+                    case 'ArrowUp': dy = 1; break;
+                    default: return;
+                }
+                e.preventDefault();
+                var step = ctx.draggable_points.get(element).step;
+                if(!(step>0 && isFinite(step))) {
+                    var d = ctx.drawer;
+                    step = (dx ? d.max_x-d.min_x : d.max_y-d.min_y)/100;
+                }
+                step *= e.shiftKey ? 10 : e.altKey ? 0.1 : 1;
+                var move = onstart();
+                move(dx*step,dy*step,true);
+            });
         }
     }
 
